@@ -4,4 +4,8 @@ from .input_panel import InputPanel
 from .news_panel import NewsPanel
 from .emotional_panel import EmotionalPanel
 from .alerts_panel import AlertsPanel
+from .logs_panel import LogsPanel
+from .settings_panel import SettingsPanel
 from .styles import Theme
+from .config_tab import ConfigTab
+from .api_settings_panel import APISettingsPanel

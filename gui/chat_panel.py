@@ -1,5 +1,5 @@
 """
-Panel de Chat con Memoria y Sesiones
+Panel de Chat con Memoria, Sesiones y Botón Copiar
 """
 import customtkinter as ctk
 from .styles import Theme
@@ -22,7 +22,7 @@ class ChatPanel(ctk.CTkFrame):
         self._init_session()
     
     def _create_widgets(self):
-        # Header de Chat con Selector de Sesiones
+        # Header
         header = ctk.CTkFrame(self, fg_color="transparent")
         header.pack(pady=10, padx=20, fill="x")
         
@@ -58,7 +58,7 @@ class ChatPanel(ctk.CTkFrame):
         
         self.entry = ctk.CTkEntry(
             input_container,
-            placeholder_text="Haz una pregunta técnica o de psicología...",
+            placeholder_text="Haz una pregunta...",
             height=45,
             fg_color=Theme.BG_MEDIUM,
             border_color=Theme.BORDER,
@@ -77,7 +77,7 @@ class ChatPanel(ctk.CTkFrame):
         self.send_btn.pack(side="right")
     
     def _init_session(self):
-        """Cargar última sesión o crear una nueva"""
+        """Cargar última sesión o crear nueva"""
         sessions = self.db.get_sessions(limit=1)
         if sessions:
             self._load_session(sessions[0]["id"])
@@ -86,14 +86,12 @@ class ChatPanel(ctk.CTkFrame):
             
     def _new_session(self):
         self.current_session_id = self.db.create_session()
-        # Limpiar UI
         for child in self.chat_frame.winfo_children():
             child.destroy()
-        self._add_message("QuantIA 📈", "Nueva sesión iniciada. ¿En qué puedo ayudarte hoy?", is_user=False, save=False)
+        self._add_message("QuantIA 📈", "Nueva sesión iniciada. ¿En qué puedo ayudarte?", is_user=False, save=False)
         
     def _load_session(self, session_id):
         self.current_session_id = session_id
-        # Limpiar UI
         for child in self.chat_frame.winfo_children():
             child.destroy()
             
@@ -113,10 +111,11 @@ class ChatPanel(ctk.CTkFrame):
             fg_color=Theme.BG_LIGHT if is_user else Theme.BG_DARK,
             corner_radius=10,
             border_width=1 if not is_user else 0,
-            border_color=Theme.ACCENT if not is_user else "transparent"
+            border_color=Theme.ACCENT if not is_user else None
         )
         msg_frame.pack(pady=5, padx=5, fill="x")
         
+        # Sender
         sender_color = Theme.SUCCESS if not is_user else Theme.INFO
         ctk.CTkLabel(
             msg_frame,
@@ -125,7 +124,7 @@ class ChatPanel(ctk.CTkFrame):
             text_color=sender_color
         ).pack(pady=(8, 0), padx=15, anchor="w")
         
-        # Soporte para Markdown simple (opcional, aquí solo texto plano con wraplength)
+        # Mensaje
         msg_label = ctk.CTkLabel(
             msg_frame,
             text=message,
@@ -137,8 +136,28 @@ class ChatPanel(ctk.CTkFrame):
         )
         msg_label.pack(pady=(2, 10), padx=15, anchor="w")
         
+        # === BOTÓN COPIAR (TODOS LOS MENSAJES) ===
+        btn_frame = ctk.CTkFrame(msg_frame, fg_color="transparent")
+        btn_frame.pack(pady=(0, 5), padx=15, anchor="e")
+        
+        copy_btn = ctk.CTkButton(
+            btn_frame,
+            text="📋 Copiar",
+            width=70,
+            height=25,
+            fg_color=Theme.BG_MEDIUM,
+            command=lambda m=message: self._copy_to_clipboard(m)
+        )
+        copy_btn.pack()
+        
         # Scroll al final
         self.after(10, lambda: self.chat_frame._parent_canvas.yview_moveto(1.0))
+    
+    def _copy_to_clipboard(self, text):
+        """Copiar mensaje al portapapeles"""
+        self.clipboard_clear()
+        self.clipboard_append(text)
+        self.update()
     
     def _send_message(self):
         message = self.entry.get().strip()
@@ -148,7 +167,6 @@ class ChatPanel(ctk.CTkFrame):
         self.entry.delete(0, "end")
         self._add_message("Tú", message, is_user=True)
         
-        # Obtener historial de la sesión para contexto
         history = self.db.get_session_messages(self.current_session_id)
         
         threading.Thread(target=self._get_response, args=(message, history), daemon=True).start()

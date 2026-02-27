@@ -1,60 +1,53 @@
 #!/usr/bin/env python3
 """
-JARVIS v2.0 - Asistente de Trading Profesional
+JARVIS v2.0 - Asistente de Trading
 """
 import sys
 import os
-import threading
-
-# Asegurar que el directorio raíz está en el path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-from gui.main_window import MainWindow
-from config.settings import GEMINI_API_KEY
-from core.mt5_connector import get_mt5_connector
-
-
-def check_environment():
-    """Verificar requisitos mínimos"""
-    if not GEMINI_API_KEY or "tu_api_key" in GEMINI_API_KEY:
-        print("\n" + "="*50)
-        print("❌ ERROR: GEMINI_API_KEY no detectada.")
-        print("📝 Por favor, agrega tu API Key en el archivo JARVIS/.env")
-        print("="*50 + "\n")
-        return False
-    return True
 
 
 def main():
-    print("\n" + "🚀" + " JARVIS v2.0 ".center(46, "=") + "🚀")
-    print("Iniciando componentes profesionales...")
+    print("🚀 JARVIS iniciándose...")
+    print("="*50)
     
-    if not check_environment():
-        # A pesar del error de API, permitimos abrir la GUI para que el usuario pueda ver el error allí
-        pass
+    # Verificar API
+    from config.settings import GOOGLE_API_KEY, OPENROUTER_API_KEY, ACTIVE_API
     
+    if ACTIVE_API == "google":
+        if not GOOGLE_API_KEY:
+            print("⚠️ ERROR: GOOGLE_API_KEY no configurada")
+            print("   Ve a: https://aistudio.google.com/app/apikey")
+            print("   Y agrega tu key en el archivo .env")
+        else:
+            print("✅ Google API configurada")
+    
+    # Verificar MT5
     try:
-        # 1. Instanciar Ventana Principal
-        app = MainWindow()
-        
-        print("✅ GUI cargada")
-        print("📈 Monitoreando señales y noticias...")
-        print("💡 Escribe 'ayuda' en el chat para ver comandos\n")
-        
-        # 2. Ejecutar Loop Principal
-        app.mainloop()
-        
-    except KeyboardInterrupt:
-        print("\n👋 Cerrando JARVIS...")
+        from services.mt5_service import get_mt5_status_simple
+        status = get_mt5_status_simple()
+        print(f"MT5: {status}")
     except Exception as e:
-        print(f"\n❌ Error Crítico: {str(e)}")
+        print(f"⚠️ MT5: {e}")
+    
+    print("="*50)
+    print("💡 La app se abrirá en una ventana")
+    print("="*50 + "\n")
+    
+    # Ocultar terminal raíz
+    import tkinter as tk
+    tk.Tk().withdraw()
+    
+    # Lanzar GUI
+    try:
+        from gui.main_window import MainWindow
+        app = MainWindow()
+        app.mainloop()
+    except Exception as e:
+        print(f"❌ Error: {e}")
         import traceback
         traceback.print_exc()
-        sys.exit(1)
-    finally:
-        # Asegurar desconexión de MT5
-        mt5 = get_mt5_connector()
-        mt5.disconnect()
+        input("Presiona Enter para salir...")
 
 
 if __name__ == "__main__":

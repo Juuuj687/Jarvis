@@ -14,6 +14,159 @@ from core.mt5_connector import get_mt5_connector
 from services.trading_analyzer import get_trading_analyzer
 from services.mt5_service import get_mt5_status_simple
 import threading
+import os
+
+
+class ConfigPanel(ctk.CTkFrame):
+    """Panel de Configuración"""
+    def __init__(self, master, **kwargs):
+        super().__init__(master, **kwargs)
+        self.configure(fg_color=Theme.BG_DARK)
+        self._create_widgets()
+    
+    def _create_widgets(self):
+        # Tabs internos
+        self.tabs = ctk.CTkTabview(self, fg_color=Theme.BG_DARK)
+        self.tabs.pack(fill="both", expand=True, padx=10, pady=10)
+        
+        # Tab API
+        self.tab_api = self.tabs.add("🤖 API")
+        self._create_api_tab()
+        
+        # Tab Estrategia
+        self.tab_strategy = self.tabs.add("📋 Estrategia")
+        self._create_strategy_tab()
+        
+        # Tab Trading
+        self.tab_trading = self.tabs.add("💰 Trading")
+        self._create_trading_tab()
+    
+    def _create_api_tab(self):
+        frame = ctk.CTkFrame(self.tab_api, fg_color=Theme.BG_MEDIUM, corner_radius=10)
+        frame.pack(fill="both", expand=True, padx=10, pady=10)
+        
+        ctk.CTkLabel(
+            frame,
+            text="⚙️ Configuración de API",
+            font=Theme.subheader_font(),
+            text_color=Theme.TEXT_PRIMARY
+        ).pack(pady=20, padx=20, anchor="w")
+        
+        # Leer del .env
+        env_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), ".env")
+        google_key = ""
+        or_key = ""
+        active = "google"
+        
+        if os.path.exists(env_path):
+            with open(env_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    if line.startswith("GOOGLE_API_KEY="):
+                        google_key = line.split("=", 1)[1].strip()
+                    elif line.startswith("OPENROUTER_API_KEY="):
+                        or_key = line.split("=", 1)[1].strip()
+                    elif line.startswith("ACTIVE_API="):
+                        active = line.split("=", 1)[1].strip()
+        
+        ctk.CTkLabel(
+            frame,
+            text=f"API Activa: {active.upper()}",
+            font=Theme.normal_font(),
+            text_color=Theme.ACCENT
+        ).pack(pady=5, padx=20, anchor="w")
+        
+        ctk.CTkLabel(
+            frame,
+            text=f"🔵 Google: {'✅ Configurada' if google_key else '❌ Sin configurar'}",
+            font=Theme.normal_font(),
+            text_color=Theme.TEXT_SECONDARY
+        ).pack(pady=5, padx=20, anchor="w")
+        
+        ctk.CTkLabel(
+            frame,
+            text=f"🟠 OpenRouter: {'✅ Configurada' if or_key else '❌ Sin configurar'}",
+            font=Theme.normal_font(),
+            text_color=Theme.TEXT_SECONDARY
+        ).pack(pady=5, padx=20, anchor="w")
+        
+        ctk.CTkLabel(
+            frame,
+            text="📝 Editá .env para cambiar",
+            font=Theme.small_font(),
+            text_color=Theme.WARNING
+        ).pack(pady=20, padx=20, anchor="w")
+    
+    def _create_strategy_tab(self):
+        from config.settings import MY_STRATEGY, STRICT_RULES
+        
+        frame = ctk.CTkFrame(self.tab_strategy, fg_color=Theme.BG_MEDIUM, corner_radius=10)
+        frame.pack(fill="both", expand=True, padx=10, pady=10)
+        
+        ctk.CTkLabel(
+            frame,
+            text="📋 Mi Estrategia",
+            font=Theme.subheader_font(),
+            text_color=Theme.TEXT_PRIMARY
+        ).pack(pady=20, padx=20, anchor="w")
+        
+        ctk.CTkLabel(
+            frame,
+            text=MY_STRATEGY,
+            font=Theme.normal_font(),
+            text_color=Theme.TEXT_SECONDARY,
+            wraplength=500,
+            justify="left"
+        ).pack(pady=10, padx=20, anchor="w")
+        
+        ctk.CTkLabel(
+            frame,
+            text="Reglas:",
+            font=Theme.normal_font(),
+            text_color=Theme.ACCENT
+        ).pack(pady=(20, 5), padx=20, anchor="w")
+        
+        rules = "\n".join(f"• {r}" for r in STRICT_RULES)
+        ctk.CTkLabel(
+            frame,
+            text=rules,
+            font=Theme.normal_font(),
+            text_color=Theme.TEXT_SECONDARY,
+            justify="left"
+        ).pack(pady=5, padx=20, anchor="w")
+    
+    def _create_trading_tab(self):
+        from config.settings import (
+            ACCOUNT_BALANCE, RISK_PER_TRADE, TRADING_STYLE,
+            ASSETS, TIMEFRAMES, MAX_DAILY_TRADES, MAX_DAILY_LOSS
+        )
+        
+        frame = ctk.CTkFrame(self.tab_trading, fg_color=Theme.BG_MEDIUM, corner_radius=10)
+        frame.pack(fill="both", expand=True, padx=10, pady=10)
+        
+        ctk.CTkLabel(
+            frame,
+            text="💰 Configuración de Trading",
+            font=Theme.subheader_font(),
+            text_color=Theme.TEXT_PRIMARY
+        ).pack(pady=20, padx=20, anchor="w")
+        
+        info = [
+            f"💵 Balance: ${ACCOUNT_BALANCE:,.0f}",
+            f"📊 Riesgo por trade: {RISK_PER_TRADE}%",
+            f"📈 Estilo: {TRADING_STYLE}",
+            f"🎯 Activos: {', '.join(ASSETS)}",
+            f"⏰ Timeframes: {', '.join(TIMEFRAMES)}",
+            f"📉 Max trades/día: {MAX_DAILY_TRADES}",
+            f"🛡️ Max pérdida diaria: {MAX_DAILY_LOSS}%",
+        ]
+        
+        for item in info:
+            ctk.CTkLabel(
+                frame,
+                text=item,
+                font=Theme.normal_font(),
+                text_color=Theme.TEXT_SECONDARY
+            ).pack(pady=3, padx=20, anchor="w")
 
 
 class MainWindow(ctk.CTk):
@@ -90,11 +243,39 @@ class MainWindow(ctk.CTk):
         self.chat_panel = ChatPanel(self)
         self.chat_panel.grid(row=0, column=2, sticky="nsew", padx=(5, 15), pady=15)
         
-        # Centrar
-        self.update_idletasks()
-        x = (self.winfo_screenwidth() - self.winfo_width()) // 2
-        y = (self.winfo_screenheight() - self.winfo_height()) // 2
-        self.geometry(f"+{x}+{y}")
+        self.news_panel = NewsPanel(self.panel_izq)
+        self.news_panel.pack(fill="both", expand=True, pady=(0, 10))
+        
+        self.alerts_panel = AlertsPanel(self.panel_izq)
+        self.alerts_panel.pack(fill="both", expand=True)
+        
+        # Panel Centro
+        self.panel_centro = ctk.CTkFrame(self.tab_main, fg_color="transparent")
+        self.panel_centro.grid(row=0, column=1, sticky="nsew", padx=5, pady=10)
+        
+        ctk.CTkLabel(self.panel_centro, text="📊 NUEVA HIPÓTESIS", font=Theme.subheader_font(), text_color=Theme.TEXT_PRIMARY).pack(pady=(0, 10), anchor="w", padx=10)
+        
+        self.input_panel = InputPanel(self.panel_centro, on_analyze_callback=self._on_analyze)
+        self.input_panel.pack(fill="x", pady=(0, 10))
+        
+        ctk.CTkLabel(self.panel_centro, text="📋 LOGS", font=Theme.subheader_font(), text_color=Theme.TEXT_PRIMARY).pack(pady=(0, 10), anchor="w", padx=10)
+        
+        self.logs_panel = LogsPanel(self.panel_centro)
+        self.logs_panel.pack(fill="both", expand=True)
+        set_logs_panel(self.logs_panel)
+        
+        # Panel Derecho
+        self.panel_der = ctk.CTkFrame(self.tab_main, fg_color="transparent")
+        self.panel_der.grid(row=0, column=2, sticky="nsew", padx=(5, 10), pady=10)
+        
+        ctk.CTkLabel(self.panel_der, text="💬 QUANTIA GPT", font=Theme.subheader_font(), text_color=Theme.TEXT_PRIMARY).pack(pady=(0, 10), anchor="w", padx=10)
+        
+        self.chat_panel = ChatPanel(self.panel_der)
+        self.chat_panel.pack(fill="both", expand=True)
+        
+        # === TAB CONFIGURACIÓN ===
+        self.config_panel = ConfigPanel(self.tab_config)
+        self.config_panel.pack(fill="both", expand=True)
         
     def _init_services(self):
         """Iniciar servicios"""
@@ -185,7 +366,7 @@ class MainWindow(ctk.CTk):
     def _analyze_process(self, hypothesis: str, with_screenshot: bool):
         try:
             history = []
-            if self.chat_panel.current_session_id:
+            if hasattr(self.chat_panel, 'current_session_id'):
                 history = self.chat_panel.db.get_session_messages(self.chat_panel.current_session_id)
             
             prefix = "📸 [Con Gráfico]\n" if with_screenshot else ""

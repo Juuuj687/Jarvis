@@ -1,75 +1,74 @@
 """
-Cliente de Gemini API
+Cliente de Google Gemini API
 """
-from google import genai
+import google.genai as genai
 from google.genai import types
-from config.settings import GEMINI_API_KEY, GEMINI_MODEL, SYSTEM_PROMPT
+from config.settings import GOOGLE_API_KEY, GOOGLE_MODEL, SYSTEM_PROMPT
+import logging
+import io
+from PIL import Image
+
+logger = logging.getLogger(__name__)
 
 
 class GeminiClient:
     def __init__(self):
-        if not GEMINI_API_KEY:
-            raise ValueError("GEMINI_API_KEY no está configurada")
+        if not GOOGLE_API_KEY:
+            raise ValueError("GOOGLE_API_KEY no está configurada")
         
-        self.client = genai.Client(api_key=GEMINI_API_KEY)
-        self.model = GEMINI_MODEL
-        self.chat_sessions = {}  # Cache de chats por ID
+        self.client = genai.Client(api_key=GOOGLE_API_KEY)
+        self.model_name = GOOGLE_MODEL
+        print(f"✅ Gemini inicializado: {self.model_name}")
     
     def chat_text(self, user_message: str, session_history: list = None) -> str:
-        """Enviar mensaje de texto a Gemini con contexto"""
         try:
-            tools = [types.Tool(google_search=types.GoogleSearch())]
-            config = types.GenerateContentConfig(
-                system_instruction=SYSTEM_PROMPT,
-                tools=tools
-            )
+            # Mensaje con system prompt incluido
+            full_message = f"{SYSTEM_PROMPT}\n\n---\n\nUsuario: {user_message}"
             
-            # Formatear historial si existe
+            # Contents
             contents = []
+            
             if session_history:
-                for msg in session_history:
+                for msg in session_history[-10:]:
                     role = "user" if msg["role"] == "user" else "model"
-                    contents.append(types.Content(role=role, parts=[types.Part(text=msg["content"])]))
+                    contents.append(types.Content(
+                        role=role,
+                        parts=[types.Part(text=msg["content"])]
+                    ))
             
-            # Agregar mensaje actual
-            contents.append(types.Content(role="user", parts=[types.Part(text=user_message)]))
+            contents.append(types.Content(
+                role="user",
+                parts=[types.Part(text=full_message)]
+            ))
             
+            # Enviar SIN config de system instruction
             response = self.client.models.generate_content(
-                model=self.model,
-                contents=contents,
-                config=config
+                model=self.model_name,
+                contents=contents
             )
+            
             return response.text
             
         except Exception as e:
+            logger.error(f"Error Gemini: {e}")
             return f"❌ Error Gemini: {str(e)}"
     
     def chat_with_image(self, user_message: str, image_bytes: bytes) -> str:
-        """Enviar mensaje + imagen a Gemini"""
         try:
-            tools = [types.Tool(google_search=types.GoogleSearch())]
-            config = types.GenerateContentConfig(
-                system_instruction=SYSTEM_PROMPT,
-                tools=tools
-            )
+            full_message = f"{SYSTEM_PROMPT}\n\n---\n\nUsuario: {user_message}"
             
-            image_part = types.Part(
-                inline_data=types.Blob(
-                    data=image_bytes,
-                    mime_type="image/png"
-                )
-            )
-            text_part = types.Part(text=user_message)
+            image = Image.open(io.BytesIO(image_bytes))
             
             response = self.client.models.generate_content(
-                model=self.model,
-                contents=[image_part, text_part],
-                config=config
+                model=self.model_name,
+                contents=[full_message, image]
             )
+            
             return response.text
             
         except Exception as e:
-            return f"❌ Error Gemini (Vision): {str(e)}"
+            logger.error(f"Error Vision: {e}")
+            return f"❌ Error Vision: {str(e)}"
 
 
 gemini_client = None
@@ -80,6 +79,6 @@ def get_gemini_client():
         try:
             gemini_client = GeminiClient()
         except Exception as e:
-            print(f"Error iniciando Gemini Client: {e}")
+            print(f"❌ Error: {e}")
             return None
     return gemini_client

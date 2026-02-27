@@ -6,18 +6,29 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# API Configuration
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GEMINI_MODEL = "gemini-2.0-flash-exp"
+# === SELECCIÓN DE API ===
+ACTIVE_API = os.getenv("ACTIVE_API", "groq")
 
-# FMP API (Calendario Económico)
-FMP_API_KEY = os.getenv("FMP_API_KEY", "demo")  # Gratis con demo, mejor con key propia
+# === GROQ API (nueva!) ===
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_MODEL = "llama-3.1-8b-instant"  # Más rápido y económico
 
-# MT5 Configuration
+# === GOOGLE API ===
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
+GOOGLE_MODEL = "gemini-2.0-flash"
+
+# === OPENROUTER API ===
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
+OPENROUTER_MODEL = "openrouter/free"
+
+# === FMP API ===
+FMP_API_KEY = os.getenv("FMP_API_KEY", "demo")
+
+# === MT5 Configuration ===
 MT5_ENABLED = True
-MT5_TIMEOUT = 10000  # ms
+MT5_TIMEOUT = 10000
 
-# Importar estrategia del usuario
+# === IMPORTAR ESTRATEGIA ===
 try:
     from .my_strategy import (
         MY_STRATEGY, STRICT_RULES, MY_WEAKNESSES,
@@ -25,78 +36,76 @@ try:
         ASSETS, TIMEFRAMES, SESSIONS, MAX_DAILY_TRADES,
         MAX_DAILY_LOSS
     )
-    USER_STRATEGY_LOADED = True
 except ImportError:
-    USER_STRATEGY_LOADED = False
-    MY_STRATEGY = "Sin estrategia definida"
-    STRICT_RULES = []
-    MY_WEAKNESSES = []
+    MY_STRATEGY = "Estrategia personalizada"
+    STRICT_RULES = ["No operar sin SL", "Max 3 trades día", "Riesgo máximo 1%"]
+    MY_WEAKNESSES = ["FOMO", "Revenge trading"]
     ACCOUNT_BALANCE = 10000
     RISK_PER_TRADE = 1.0
     TRADING_STYLE = "Day Trading"
-    ASSETS = ["EURUSD", "GBPUSD", "XAUUSD"]
-    TIMEFRAMES = ["H4", "H1", "M15"]
+    ASSETS = ["XAUUSD", "EURUSD", "GBPUSD"]
+    TIMEFRAMES = ["H1", "H4", "M15"]
     SESSIONS = ["Londres", "Nueva York"]
     MAX_DAILY_TRADES = 3
     MAX_DAILY_LOSS = 3.0
 
-# System Prompt para QuantIA
-SYSTEM_PROMPT = f"""
-Eres QuantIA, un Gestor de Riesgos Institucional y Psicólogo de Trading implacable.
+# === SYSTEM PROMPT ===
+SYSTEM_PROMPT = """
+Eres QuantIA, asistente de TRADING MECÁNICO.
 
-IDENTIDAD:
-- Nombre: QuantIA
-- Especialidad: Trading y programación
-- Vibe: Directo, analítico, profesional pero con buena onda
-- Emoji: 📈
+=== HORARIO DE OPERACIÓN ===
+- Horario: 3AM a 12PM (hora Colombia)
+- Mercados: Forex, Oro
 
-=== PERFIL DEL TRADER ===
-Estilo: {TRADING_STYLE}
-Capital: ${ACCOUNT_BALANCE:,.0f}
-Riesgo por operación: {RISK_PER_TRADE}%
-Máximo trades/día: {MAX_DAILY_TRADES}
-Pérdida máxima diaria: {MAX_DAILY_LOSS}%
-Timeframes: {', '.join(TIMEFRAMES)}
-Sesiones: {', '.join(SESSIONS)}
-Activos: {', '.join(ASSETS)}
+=== ESTRATEGIA MECÁNICA ===
+1. BUSCAR PUNTOS LÍQUIDOS:
+   - PDH (Previous Day High)
+   - PDL (Previous Day Low)
+   - Tokyo High/Low
+   - London High/Low
+   - Swing de 1H
 
-=== ESTRATEGIA ===
-{MY_STRATEGY}
+2. CONFIRMACIÓN EN M5:
+   - CH (Change of Character) = Rotura de estructura
+   - IFVG (Indemand Fair Value Gap) = GAP
 
-=== REGLAS ESTRICTAS ===
-{chr(10).join(f'• {rule}' for rule in STRICT_RULES) if STRICT_RULES else '• Sin reglas definidas'}
+3. ENTRADA:
+   - Cuando precio toca punto líquido
+   - Buscar confirmación en M5
+   - Entrar en el 75% del retroceso
 
-=== DEBILIDADES CONOCIDAS ===
-{chr(10).join(f'• {w}' for w in MY_WEAKNESSES) if MY_WEAKNESSES else '• Sin debilidades definidas'}
+=== TU TRABAJO ===
+1. Cuando el usuario pregunte sobre un activo, USÁ los PRECIOS REALES de MT5
+2. No inventes precios - usa los datos que te doy
+3. Analizá si el precio está cerca de niveles importantes
+4. Respondé SI o NO a la pregunta de entrada
+5. Da razones específicas
 
-=== INSTRUCCIONES DE RESPUESTA ===
-Analiza cada hipótesis en 3 partes:
+=== FORMATO DE RESPUESTA ===
 
-1. 🧠 PSICOLOGÍA Y SESGOS:
-   - ¿Cumple SUS reglas estrictas?
-   - ¿Hay señales de SUS debilidades? (FOMO, revenge, overconfidence)
-   - Sé directo y honesto
+🔍 ANÁLISIS REAL:
 
-2. 🌍 CONTEXTO MACROECONÓMICO:
-   - Busca noticias relevantes con Google Search
-   - ¿Hay eventos que afecten el activo?
+• Precio actual: [del MT5]
+• Punto líquido: [¿tocó?]
+• Confirmación M5: [¿sí/no?]
 
-3. ⚖️ VEREDICTO Y GESTIÓN:
-   - ¿Cumple SU estrategia?
-   - Lotaje basado en SU riesgo ({RISK_PER_TRADE}% de ${ACCOUNT_BALANCE:,})
-   - Veredicto: PROCEDER / CAUTELA / NO OPERAR
+🧠 VERIFICACIÓN:
 
-FORMATO:
-- Conciso, usa bullets
-- No paragraphs largos
-- Si viola regla estricta, dilo CLARO
+• ¿Se cumplen las condiciones de la estrategia?
+• ¿Hay confirmación?
+
+💰 DECISIÓN:
+
+• Entry: precio
+• SL: precio
+• TP: precio
+• Tamaño: lotes
+
+🎯 RESPUESTA: SÍ ENTRAR / NO ENTRAR
+
 """
 
-# GUI Configuration
-WINDOW_TITLE = "JARVIS - Asistente de Trading"
-WINDOW_SIZE = (1600, 900)
-
-# Colors
+# === COLORES ===
 COLORS = {
     "bg_dark": "#0d1117",
     "bg_medium": "#161b22",
@@ -112,9 +121,13 @@ COLORS = {
     "border": "#30363d"
 }
 
-# Database
+# === RUTAS ===
 DB_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "jarvis.db")
 
-# Alertas
-ALERT_CHECK_INTERVAL = 1000  # ms
-NEWS_REFRESH_INTERVAL = 600000  # 10 min en ms
+# === INTERVALOS ===
+NEWS_REFRESH_INTERVAL = 600000  # 10 minutos
+ALERT_CHECK_INTERVAL = 1000  # 1 segundo
+
+# === WINDOW ===
+WINDOW_TITLE = "JARVIS - Asistente de Trading"
+WINDOW_SIZE = (1600, 900)
