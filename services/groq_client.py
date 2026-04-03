@@ -20,7 +20,6 @@ class GroqClient:
     
     def chat_text(self, user_message: str, session_history: list = None) -> str:
         try:
-            # Construir mensajes
             messages = [{"role": "system", "content": SYSTEM_PROMPT}]
             
             if session_history:
@@ -55,8 +54,7 @@ class GroqClient:
             return f"❌ Error Groq: {str(e)}"
     
     def chat_with_image(self, user_message: str, image_bytes: bytes) -> str:
-        # Groq no soporta visión todavía
-        return "❌ Groq no soporta imágenes aún. Usá texto."
+        return "❌ Groq no soporta imágenes."
 
 
 groq_client = None
